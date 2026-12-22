@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Start DraftLedger Server" type="NodeJSConfigurationType" path-to-js-file="scripts/serve.mjs" working-dir="$PROJECT_DIR$">
+    <envs>
+      <env name="PORT" value="4173" />
+      <env name="HOST" value="127.0.0.1" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>

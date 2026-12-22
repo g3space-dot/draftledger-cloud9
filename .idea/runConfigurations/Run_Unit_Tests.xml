@@ -1,0 +1,5 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Run Unit Tests (node --test)" type="NodeJSConfigurationType" node-parameters="--test tests/gridParser.test.mjs tests/fearlessEngine.test.mjs tests/macroEngine.test.mjs" working-dir="$PROJECT_DIR$">
+    <method v="2" />
+  </configuration>
+</component>

@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Ingest Local GRID Feed" type="NodeJSConfigurationType" path-to-js-file="scripts/ingest-grid.mjs" working-dir="$PROJECT_DIR$">
+    <envs>
+      <env name="STL_DATA_DIR" value="../stl-hackathon-2026-grid-starter" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>
