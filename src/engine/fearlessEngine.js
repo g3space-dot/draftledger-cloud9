@@ -1,9 +1,12 @@
 /**
- * Fearless Draft State Machine & Real-Time Win-Probability / Counter-Recommendation Engine
+ * Fearless Draft State Machine & Heuristic Draft Priority / Counter-Recommendation Engine
  *
  * Implements standard competitive LoL 20-step pick/ban sequence with Bo3/Bo5
  * Global Fearless Draft lock enforcement (every champion picked in prior games
  * of the series is unavailable for both teams in subsequent games).
+ *
+ * Note: Draft scores are deterministic Heuristic Priority Scores (0–100 balance scale)
+ * with explicit sample denominators (n) — NOT calibrated pro win probabilities.
  */
 
 import { CHAMPIONS, CHAMPION_MAP, ROLES, getChampion } from '../data/champions.js';
@@ -358,8 +361,8 @@ function evaluateCompScore(picks, enemyPicks, teamPool, gameNumber) {
 }
 
 /**
- * Evaluate current draft state -> Blue/Red real-time win probability (%),
- * win-condition summary, and pool-depletion stress index.
+ * Evaluate current draft state -> Blue/Red heuristic draft balance score (0–100),
+ * explicit sample denominators (n), and pool-depletion stress index.
  */
 export function evaluateDraftState(series, historicalGames, gameIndex = series.activeGameIndex) {
   const game = series.games[gameIndex];
@@ -369,7 +372,7 @@ export function evaluateDraftState(series, historicalGames, gameIndex = series.a
   const blueEval = evaluateCompScore(game.bluePicks, game.redPicks, bluePool, game.gameNumber);
   const redEval = evaluateCompScore(game.redPicks, game.bluePicks, redPool, game.gameNumber);
 
-  // Small blue-side first-pick structural baseline (+1.2% historically in pro play)
+  // Small blue-side first-pick structural baseline offset in heuristic balance score
   const diff = (blueEval.score - redEval.score) + 0.5;
   const blueWinProb = Number((100 / (1 + Math.exp(-diff / 6.5))).toFixed(1));
   const redWinProb = Number((100 - blueWinProb).toFixed(1));
@@ -423,11 +426,17 @@ export function evaluateDraftState(series, historicalGames, gameIndex = series.a
     redTeam: game.redTeam,
     blueWinProb,
     redWinProb,
+    blueHeuristicScore: blueWinProb,
+    redHeuristicScore: redWinProb,
+    totalSampleSize: historicalGames.length,
+    blueSampleSize: bluePool.totalGames,
+    redSampleSize: redPool.totalGames,
     blueEval,
     redEval,
     fearlessLockedCount: locked.size,
     opponentPoolStress: {
       opponent: oppTeam,
+      opponentSampleSize: oppPool.totalGames,
       depletionPct,
       lockedComfortCount: lockedComfortChamps.length,
       lockedComfortChamps: lockedComfortChamps.slice(0, 6),
@@ -437,8 +446,9 @@ export function evaluateDraftState(series, historicalGames, gameIndex = series.a
 }
 
 /**
- * Rank top candidate picks or bans for the ACTIVE draft step with exact predicted
- * Winrate Delta (%) and coach-readable justification.
+ * Rank top candidate picks or bans for the ACTIVE draft step with deterministic
+ * Heuristic Priority Score delta (pts), explicit sample denominators (n), and
+ * coach-readable justification.
  */
 export function recommendNextActions(series, historicalGames, gameIndex = series.activeGameIndex, limit = 6) {
   const game = series.games[gameIndex];
@@ -509,6 +519,9 @@ export function recommendNextActions(series, historicalGames, gameIndex = series
         archetype: champ.archetype,
         actionType: 'pick',
         winDelta: Number(delta.toFixed(1)),
+        heuristicDelta: Number(delta.toFixed(1)),
+        champSampleSize: hist?.picks || 0,
+        teamSampleSize: activePool.totalGames,
         reason: reasons.slice(0, 2).join(' · ')
       });
     } else {
@@ -561,6 +574,9 @@ export function recommendNextActions(series, historicalGames, gameIndex = series
         archetype: champ.archetype,
         actionType: 'ban',
         winDelta: totalBanValue,
+        heuristicDelta: totalBanValue,
+        champSampleSize: enemyPicksCount,
+        teamSampleSize: enemyPool.totalGames,
         reason: reasons.slice(0, 2).join(' · ')
       });
     }

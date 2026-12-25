@@ -24,13 +24,21 @@ import {
 } from '../engine/fearlessEngine.js';
 import { parseGridFeedText } from '../engine/gridParser.js';
 import { analyzeTeamScouting, listTeams } from '../engine/macroEngine.js';
-import { buildCoachPrepSheet } from '../engine/prepSheet.js';
+import { buildCoachPrepSheet, formatDataSourceBanner, INDEPENDENT_DISCLAIMER } from '../engine/prepSheet.js';
 import { renderRiftMap } from './riftCanvas.js';
+
+const BASE_SYNTHETIC_COUNT = SYNTHETIC_GAMES.length;
 
 const state = {
   activeTab: 'draft', // 'draft' | 'scouting' | 'macro' | 'import'
   games: [...SYNTHETIC_GAMES],
-  dataSourceLabel: DATASET_METADATA.label,
+  dataSourceKind: 'synthetic', // 'synthetic' | 'synthetic_smoke' | 'official_grid'
+  smokeGamesAdded: 0,
+  dataSourceLabel: formatDataSourceBanner({
+    dataSourceKind: 'synthetic',
+    totalGames: SYNTHETIC_GAMES.length,
+    baseSyntheticCount: BASE_SYNTHETIC_COUNT
+  }).exportLabel,
   isOfficialGridLoaded: false,
   lastImportDiagnostics: null,
   series: createFearlessSeries({
@@ -92,13 +100,21 @@ function downloadFile(filename, content, mimeType) {
   URL.revokeObjectURL(url);
 }
 
+function getCurrentProvenance() {
+  return formatDataSourceBanner({
+    dataSourceKind: state.dataSourceKind,
+    totalGames: state.games.length,
+    baseSyntheticCount: BASE_SYNTHETIC_COUNT,
+    smokeCount: state.smokeGamesAdded
+  });
+}
+
 function renderHeader() {
   const teams = listTeams(state.games);
   const opponents = teams.filter((t) => t.name !== state.series.c9Name);
-  const badgeClass = state.isOfficialGridLoaded ? 'badge-grid' : 'badge-synthetic';
-  const badgeText = state.isOfficialGridLoaded
-    ? `GRID FEED LOADED · ${state.games.length} GAMES`
-    : `SYNTHETIC CALIBRATION DATA · ${state.games.length} GAMES (GRID IMPORTER READY)`;
+  const provenance = getCurrentProvenance();
+  const badgeClass = provenance.badgeClass;
+  const badgeText = provenance.bannerText;
 
   return `
     <header class="topbar">
@@ -111,8 +127,8 @@ function renderHeader() {
           </svg>
         </div>
         <div>
-          <div class="brand-title">DRAFTLEDGER <span class="brand-sub">// CLOUD9 KIA WAR ROOM</span></div>
-          <div class="brand-meta">Category 2: LoL Modular Fearless Draft &amp; Macro Scouting Workbench</div>
+          <div class="brand-title">DRAFTLEDGER <span class="brand-sub">// INDEPENDENT HACKATHON PROTOTYPE</span></div>
+          <div class="brand-meta">Fearless Draft &amp; Macro Prep Prototype · Category 2 (LoL)</div>
         </div>
       </div>
 
@@ -127,6 +143,11 @@ function renderHeader() {
         <button class="btn btn-primary" id="btnExportPrepTop">Export Coach Prep Sheet</button>
       </div>
     </header>
+
+    <div class="disclaimer-banner" role="note">
+      <span><strong>Disclaimer:</strong> ${escapeHtml(INDEPENDENT_DISCLAIMER)}</span>
+      <span class="mono">${escapeHtml(provenance.shortTag)}</span>
+    </div>
 
     <nav class="nav-tabs" role="tablist">
       <button class="tab-btn ${state.activeTab === 'draft' ? 'active' : ''}" data-tab="draft">
@@ -187,6 +208,11 @@ function renderDraftTab() {
   }).join('');
 
   const lockedArray = Array.from(lockedSet).map(getChampion);
+  const provenance = getCurrentProvenance();
+  const sourceQualifier = provenance.isOfficialGrid ? 'Official GRID Local' : 'Synthetic Example';
+  const activeStepSample = nextStep
+    ? (nextStep.side === 'blue' ? evalResult.blueSampleSize : evalResult.redSampleSize)
+    : state.games.length;
 
   return `
     <section class="draft-toolbar panel">
@@ -219,8 +245,8 @@ function renderDraftTab() {
       <div class="winprob-head">
         <div class="team-score blue">
           <span class="side-dot blue"></span>
-          <span class="team-name">${escapeHtml(game.blueTeam)}</span>
-          <span class="prob-num">${evalResult.blueWinProb}%</span>
+          <span class="team-name">${escapeHtml(game.blueTeam)} <small class="muted">(n=${evalResult.blueSampleSize})</small></span>
+          <span class="prob-num">${evalResult.blueWinProb}<small style="font-size:11px;font-weight:600;">/100</small></span>
         </div>
         <div class="phase-indicator">
           ${nextStep
@@ -229,18 +255,18 @@ function renderDraftTab() {
           <span class="locked-pill">FEARLESS LOCKED: ${evalResult.fearlessLockedCount}</span>
         </div>
         <div class="team-score red">
-          <span class="prob-num">${evalResult.redWinProb}%</span>
-          <span class="team-name">${escapeHtml(game.redTeam)}</span>
+          <span class="prob-num">${evalResult.redWinProb}<small style="font-size:11px;font-weight:600;">/100</small></span>
+          <span class="team-name">${escapeHtml(game.redTeam)} <small class="muted">(n=${evalResult.redSampleSize})</small></span>
           <span class="side-dot red"></span>
         </div>
       </div>
-      <div class="prob-track" aria-label="Predicted draft win probability">
+      <div class="prob-track" aria-label="Heuristic Priority Score (${escapeHtml(sourceQualifier)} · n=${state.games.length})">
         <div class="prob-fill blue" style="width:${evalResult.blueWinProb}%"></div>
         <div class="prob-fill red" style="width:${evalResult.redWinProb}%"></div>
       </div>
       <div class="winprob-submetrics">
-        <span>Blue Comp — Synergy: <b>+${evalResult.blueEval.synergy}</b> · Counter: <b>${evalResult.blueEval.counter >= 0 ? '+' : ''}${evalResult.blueEval.counter}</b> · Damage Mix: <b>${evalResult.blueEval.damageBalance >= 0 ? '+' : ''}${evalResult.blueEval.damageBalance}</b> · Obj: <b>${evalResult.blueEval.profile.objective}/10</b></span>
-        <span>Red Comp — Synergy: <b>+${evalResult.redEval.synergy}</b> · Counter: <b>${evalResult.redEval.counter >= 0 ? '+' : ''}${evalResult.redEval.counter}</b> · Damage Mix: <b>${evalResult.redEval.damageBalance >= 0 ? '+' : ''}${evalResult.redEval.damageBalance}</b> · Obj: <b>${evalResult.redEval.profile.objective}/10</b></span>
+        <span><strong>Heuristic Priority Score (${escapeHtml(sourceQualifier)} · n=${state.games.length})</strong> — Blue: Syn +${evalResult.blueEval.synergy} · Ctr ${evalResult.blueEval.counter >= 0 ? '+' : ''}${evalResult.blueEval.counter} · Mix ${evalResult.blueEval.damageBalance >= 0 ? '+' : ''}${evalResult.blueEval.damageBalance} · Obj ${evalResult.blueEval.profile.objective}/10</span>
+        <span>Red: Syn +${evalResult.redEval.synergy} · Ctr ${evalResult.redEval.counter >= 0 ? '+' : ''}${evalResult.redEval.counter} · Mix ${evalResult.redEval.damageBalance >= 0 ? '+' : ''}${evalResult.redEval.damageBalance} · Obj ${evalResult.redEval.profile.objective}/10</span>
       </div>
     </section>
 
@@ -260,8 +286,8 @@ function renderDraftTab() {
       <main class="center-console">
         <div class="panel rec-panel">
           <div class="panel-head">
-            <h3>LIVE RECOMMENDATION ENGINE ${nextStep ? `— ${nextStep.label} (${nextStep.side.toUpperCase()} ${nextStep.type.toUpperCase()})` : '— COMPLETE'}</h3>
-            <span class="panel-note">Predicted win-rate shift + historical comfort</span>
+            <h3>HEURISTIC PRIORITY RECOMMENDATIONS ${nextStep ? `— ${nextStep.label} (${nextStep.side.toUpperCase()} ${nextStep.type.toUpperCase()})` : '— COMPLETE'}</h3>
+            <span class="panel-note">Heuristic Priority Score (${escapeHtml(sourceQualifier)} · team n=${activeStepSample}) — not calibrated win %</span>
           </div>
           ${recs.length > 0 ? `
             <div class="rec-grid">
@@ -269,7 +295,7 @@ function renderDraftTab() {
                 <button class="rec-card" data-pick-champ="${escapeHtml(r.championId)}">
                   <div class="rec-top">
                     <span class="rec-name">${escapeHtml(r.name)}</span>
-                    <span class="rec-delta ${r.winDelta >= 0 ? 'pos' : 'neg'}">${r.actionType === 'ban' ? 'DENY ' : ''}${r.winDelta >= 0 ? '+' : ''}${r.winDelta}%</span>
+                    <span class="rec-delta ${r.winDelta >= 0 ? 'pos' : 'neg'}">${r.actionType === 'ban' ? 'BAN ' : ''}${r.winDelta >= 0 ? '+' : ''}${r.winDelta} pts (n=${r.champSampleSize})</span>
                   </div>
                   <div class="rec-tags">${r.roles.join('/')} · ${r.damage} · ${r.archetype}</div>
                   <div class="rec-reason">${escapeHtml(r.reason)}</div>
@@ -412,8 +438,8 @@ function renderScoutingTab() {
 
     <section class="panel insights-panel">
       <div class="panel-head">
-        <h3>${isSelfScout ? 'CLOUD9 KIA SELF-SCOUTING VULNERABILITY AUDIT' : `DATA-BACKED "HOW TO WIN" PLAYBOOK VS ${escapeHtml(report.teamName)}`}</h3>
-        <span class="panel-note">Every recommendation displays supporting sample size (n) and evidence</span>
+        <h3>${isSelfScout ? 'SELF-SCOUTING VULNERABILITY AUDIT (SAMPLE PROFILE)' : `DATA-BACKED "HOW TO WIN" PLAYBOOK VS ${escapeHtml(report.teamName)}`}</h3>
+        <span class="panel-note">${escapeHtml(getCurrentProvenance().bannerText)} · Sample n=${report.sampleSize}</span>
       </div>
       <div class="insights-grid">
         ${report.howToWinInsights.map((ins) => `
@@ -524,7 +550,7 @@ function renderMacroTab() {
       <section class="panel map-panel">
         <div class="panel-head">
           <h3>EARLY JUNGLE PATHING &amp; OBJECTIVE COORDINATE MAP</h3>
-          <span class="panel-note">GRID [0..15000] Rift projection · Line weight = path frequency</span>
+          <span class="panel-note">${escapeHtml(getCurrentProvenance().shortTag)} · GRID [0..15000] projection · n=${report.sampleSize}</span>
         </div>
         <div class="canvas-wrap">
           <canvas id="riftCanvas" width="420" height="420"></canvas>
@@ -594,7 +620,10 @@ function renderImportTab() {
   const prep = buildCoachPrepSheet({
     series: state.series,
     historicalGames: state.games,
-    dataSourceLabel: state.dataSourceLabel
+    dataSourceLabel: state.dataSourceLabel,
+    dataSourceKind: state.dataSourceKind,
+    baseSyntheticCount: BASE_SYNTHETIC_COUNT,
+    smokeCount: state.smokeGamesAdded
   });
   const diag = state.lastImportDiagnostics;
 
@@ -620,8 +649,8 @@ function renderImportTab() {
         </div>
 
         <div class="import-actions">
-          <button class="btn btn-primary" id="btnLoadSampleGrid">Test Live GRID-Envelope JSONL Parser (1-Click)</button>
-          <button class="btn btn-subtle" id="btnRestoreSynthetic">Restore Synthetic Calibration Pack (22 Games)</button>
+          <button class="btn btn-primary" id="btnLoadSampleGrid">Test Synthetic Smoke Sample (+1 GRID-Envelope Game)</button>
+          <button class="btn btn-subtle" id="btnRestoreSynthetic">Restore Base Synthetic Sample Pack (22 Games)</button>
         </div>
 
         ${diag ? `
@@ -684,10 +713,13 @@ function bindEvents() {
       const prep = buildCoachPrepSheet({
         series: state.series,
         historicalGames: state.games,
-        dataSourceLabel: state.dataSourceLabel
+        dataSourceLabel: state.dataSourceLabel,
+        dataSourceKind: state.dataSourceKind,
+        baseSyntheticCount: BASE_SYNTHETIC_COUNT,
+        smokeCount: state.smokeGamesAdded
       });
       const slug = state.series.opponentName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      downloadFile(`c9_prep_vs_${slug}_g${state.series.activeGameIndex + 1}.md`, prep.markdown, 'text/markdown');
+      downloadFile(`draftledger_prep_vs_${slug}_g${state.series.activeGameIndex + 1}.md`, prep.markdown, 'text/markdown');
       showToast('Coach Prep Sheet (.md) exported');
     });
   }
@@ -804,17 +836,37 @@ function bindEvents() {
     });
   });
 
-  const handleImportedText = (text, label) => {
+  const handleImportedText = (text, label, { isOfficial = false } = {}) => {
     const parsed = parseGridFeedText(text, { eventLabel: label });
     state.lastImportDiagnostics = parsed.diagnostics;
     if (parsed.games.length > 0) {
-      const keyOf = (g) => `${g.seriesId}:${g.gameNumber}`;
-      const existing = new Map(state.games.map((g) => [keyOf(g), g]));
-      for (const g of parsed.games) existing.set(keyOf(g), g);
-      state.games = Array.from(existing.values());
-      state.isOfficialGridLoaded = true;
-      state.dataSourceLabel = `${label} (+ Calibration Pool)`;
-      showToast(`Imported ${parsed.games.length} game(s) · Skipped ${parsed.diagnostics.rolledBackGamesRemoved} rollback(s)`);
+      if (isOfficial) {
+        // Real user-imported local GRID feed replaces synthetic pack so official counts stay pure
+        const keyOf = (g) => `${g.seriesId}:${g.gameNumber}`;
+        const prevOfficial = state.dataSourceKind === 'official_grid' ? state.games : [];
+        const merged = new Map(prevOfficial.map((g) => [keyOf(g), g]));
+        for (const g of parsed.games) merged.set(keyOf(g), g);
+        state.games = Array.from(merged.values());
+        state.dataSourceKind = 'official_grid';
+        state.smokeGamesAdded = 0;
+        state.isOfficialGridLoaded = true;
+      } else {
+        // Built-in synthetic smoke sample MUST remain explicitly labeled SYNTHETIC SAMPLE PACK
+        const keyOf = (g) => `${g.seriesId}:${g.gameNumber}`;
+        const existing = new Map(SYNTHETIC_GAMES.map((g) => [keyOf(g), g]));
+        for (const g of parsed.games) existing.set(keyOf(g), g);
+        state.games = Array.from(existing.values());
+        state.dataSourceKind = 'synthetic_smoke';
+        state.smokeGamesAdded = parsed.games.length;
+        state.isOfficialGridLoaded = false;
+      }
+      const prov = getCurrentProvenance();
+      state.dataSourceLabel = prov.exportLabel;
+      showToast(
+        isOfficial
+          ? `Loaded ${parsed.games.length} official local GRID game(s) · Skipped ${parsed.diagnostics.rolledBackGamesRemoved} rollback(s)`
+          : `Parsed ${parsed.games.length} synthetic smoke game (${state.games.length} total synthetic) · Skipped ${parsed.diagnostics.rolledBackGamesRemoved} rollback(s)`
+      );
     } else {
       showToast('No valid completed games found in imported payload');
     }
@@ -826,14 +878,14 @@ function bindEvents() {
       const file = e.target.files?.[0];
       if (!file) return;
       const text = await file.text();
-      handleImportedText(text, `Imported GRID File (${file.name})`);
+      handleImportedText(text, `Imported GRID File (${file.name})`, { isOfficial: true });
     });
   }
 
   const btnSample = document.getElementById('btnLoadSampleGrid');
   if (btnSample) {
     btnSample.addEventListener('click', () => {
-      handleImportedText(SAMPLE_GRID_JSONL, 'Sample GRID-Envelope JSONL (Synthetic Schema Test)');
+      handleImportedText(SAMPLE_GRID_JSONL, 'Synthetic Smoke Sample (GRID-Envelope Schema Test)', { isOfficial: false });
     });
   }
 
@@ -841,10 +893,12 @@ function bindEvents() {
   if (btnRestore) {
     btnRestore.addEventListener('click', () => {
       state.games = [...SYNTHETIC_GAMES];
+      state.dataSourceKind = 'synthetic';
+      state.smokeGamesAdded = 0;
       state.isOfficialGridLoaded = false;
-      state.dataSourceLabel = DATASET_METADATA.label;
+      state.dataSourceLabel = getCurrentProvenance().exportLabel;
       state.lastImportDiagnostics = null;
-      showToast('Restored default 22-game Synthetic Calibration Pack');
+      showToast('Restored default 22-game Synthetic Sample Pack');
     });
   }
 
@@ -854,7 +908,10 @@ function bindEvents() {
       const prep = buildCoachPrepSheet({
         series: state.series,
         historicalGames: state.games,
-        dataSourceLabel: state.dataSourceLabel
+        dataSourceLabel: state.dataSourceLabel,
+        dataSourceKind: state.dataSourceKind,
+        baseSyntheticCount: BASE_SYNTHETIC_COUNT,
+        smokeCount: state.smokeGamesAdded
       });
       downloadFile(`draftledger_prep_g${state.series.activeGameIndex + 1}.md`, prep.markdown, 'text/markdown');
       showToast('Downloaded Coach Prep Sheet (.md)');
@@ -867,7 +924,10 @@ function bindEvents() {
       const prep = buildCoachPrepSheet({
         series: state.series,
         historicalGames: state.games,
-        dataSourceLabel: state.dataSourceLabel
+        dataSourceLabel: state.dataSourceLabel,
+        dataSourceKind: state.dataSourceKind,
+        baseSyntheticCount: BASE_SYNTHETIC_COUNT,
+        smokeCount: state.smokeGamesAdded
       });
       downloadFile(`draftledger_prep_g${state.series.activeGameIndex + 1}.json`, JSON.stringify(prep.json, null, 2), 'application/json');
       showToast('Downloaded Coach Prep Sheet (.json)');
@@ -895,7 +955,7 @@ function render() {
     <div class="workspace">${bodyHtml}</div>
     <footer class="footer-bar">
       <span>DraftLedger v1.0 · MIT License · Zero paid runtime APIs · Pure client-side ES Modules</span>
-      <span>Data Notice: Bundled matches are synthetic calibration data; official GRID feeds load locally via Data Import / CLI without redistribution. Not endorsed by Riot Games.</span>
+      <span>${escapeHtml(INDEPENDENT_DISCLAIMER)}</span>
     </footer>
     ${state.toast ? `<div class="toast" role="status">${escapeHtml(state.toast)}</div>` : ''}
   `;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SYNTHETIC_GAMES } from '../src/data/syntheticDataset.js';
 import { analyzeTeamScouting, listTeams } from '../src/engine/macroEngine.js';
 import { createFearlessSeries, loadFearlessPreset } from '../src/engine/fearlessEngine.js';
-import { buildCoachPrepSheet } from '../src/engine/prepSheet.js';
+import { buildCoachPrepSheet, formatDataSourceBanner } from '../src/engine/prepSheet.js';
 
 test('listTeams detects Cloud9 Kia and all 3 opponents from synthetic bundle', () => {
   const teams = listTeams(SYNTHETIC_GAMES);
@@ -27,18 +27,40 @@ test('analyzeTeamScouting quantifies Fearless G1-2 vs G3-5 drop-off and generate
   assert.ok(fly.macroSummary.avgGrubs >= 4.0);
 });
 
-test('buildCoachPrepSheet outputs complete Markdown and structured JSON briefing', () => {
+test('formatDataSourceBanner strictly separates synthetic smoke samples from official local GRID feeds', () => {
+  const base = formatDataSourceBanner({ dataSourceKind: 'synthetic', totalGames: 22, baseSyntheticCount: 22 });
+  assert.equal(base.isOfficialGrid, false);
+  assert.match(base.bannerText, /SYNTHETIC SAMPLE PACK · 22 GAMES/);
+  assert.doesNotMatch(base.bannerText, /OFFICIAL GRID FEED|GRID FEED LOADED/);
+
+  const smoke = formatDataSourceBanner({ dataSourceKind: 'synthetic_smoke', totalGames: 23, baseSyntheticCount: 22, smokeCount: 1 });
+  assert.equal(smoke.isOfficialGrid, false);
+  assert.equal(smoke.bannerText, 'SYNTHETIC SAMPLE PACK · 23 GAMES (22 base + 1 smoke)');
+  assert.doesNotMatch(smoke.bannerText, /OFFICIAL GRID FEED|GRID FEED LOADED/);
+
+  const official = formatDataSourceBanner({ dataSourceKind: 'official_grid', totalGames: 5 });
+  assert.equal(official.isOfficialGrid, true);
+  assert.equal(official.bannerText, 'OFFICIAL GRID FEED (LOCAL ONLY) · 5 GAMES');
+});
+
+test('buildCoachPrepSheet outputs complete Markdown and structured JSON briefing with Heuristic Priority Score & provenance', () => {
   const series = createFearlessSeries({ format: 'Bo5', opponentName: 'Team Liquid Alienware' });
   loadFearlessPreset(series, SYNTHETIC_GAMES, 3);
   const sheet = buildCoachPrepSheet({
     series,
     historicalGames: SYNTHETIC_GAMES,
-    dataSourceLabel: 'Synthetic Calibration Pack'
+    dataSourceKind: 'synthetic_smoke',
+    baseSyntheticCount: 22,
+    smokeCount: 1
   });
 
-  assert.match(sheet.markdown, /Cloud9 Kia — Fearless Draft & Macro Prep Sheet/);
+  assert.match(sheet.markdown, /DraftLedger — Fearless Draft & Macro Prep Sheet/);
+  assert.match(sheet.markdown, /Independent hackathon prototype for Cloud9 × JetBrains/);
+  assert.match(sheet.markdown, /SYNTHETIC SAMPLE PACK · 22 GAMES \(22 base \+ 1 smoke\)/);
+  assert.match(sheet.markdown, /Heuristic Priority Score \(Synthetic Example · n=22\)/);
   assert.match(sheet.markdown, /Fearless Locked Pool/);
   assert.match(sheet.markdown, /How to Win/);
+  assert.equal(sheet.json.isOfficialGrid, false);
   assert.equal(sheet.json.gameNumber, 3);
   assert.equal(sheet.json.evaluation.fearlessLockedCount, 20);
 });

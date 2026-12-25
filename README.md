@@ -1,8 +1,10 @@
-# DraftLedger — LoL Fearless Draft & Macro Scouting Workbench
+# DraftLedger — Independent Fearless Draft & Macro Prep Prototype
 
-**Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 — Category 2 (League of Legends Macro Scouting & Draft Management System)**
+**Independent hackathon prototype for Cloud9 × JetBrains: Sky's The Limit Hackathon 2026 — Category 2 (League of Legends Macro Scouting & Draft Management System)**
 
-DraftLedger replaces multi-tab scouting spreadsheets with a single static-deployable coaching workbench built for **Bo3 / Bo5 Fearless Draft** preparation and **0–14 minute macro context**. It combines a 20-step Fearless Draft simulator, real-time win-probability delta scoring, opponent pool-depletion alerts, GRID `[0..15000]` Summoner's Rift pathing projections, and a 1-click stage prep sheet exporter.
+> **Disclaimer**: Independent hackathon prototype for Cloud9 × JetBrains — not affiliated with or endorsed by Riot Games, Cloud9, or GRID. Pre-match preparation only; no live in-game assistance.
+
+DraftLedger replaces multi-tab scouting spreadsheets with a single static-deployable coaching workbench built for **Bo3 / Bo5 Fearless Draft** preparation and **0–14 minute macro context**. It combines a 20-step Fearless Draft simulator, a deterministic **Heuristic Priority Score** with explicit sample denominators (`n`), opponent pool-depletion alerts, GRID `[0..15000]` Summoner's Rift pathing projections, and a 1-click stage prep sheet exporter.
 
 ---
 
@@ -11,7 +13,7 @@ DraftLedger replaces multi-tab scouting spreadsheets with a single static-deploy
 1. **Modular Fearless Draft Organizer (Bo3 / Bo5 Global Lock Enforcement)**
    - Runs the exact 20-step pro pick/ban order (`BB1–RB3` -> `B1–R3` -> `RB4–BB5` -> `R4–R5`).
    - Automatically locks every champion picked in earlier games of the series out of later games (10 locked in Game 2, 20 in Game 3, 30 in Game 4, 40 in Game 5).
-   - Displays a **Live Win-Probability Gauge** plus per-candidate **Winrate Shift (`+Delta%` / `DENY +Delta%`)** factoring in ally synergy, counter pressure, AD/AP damage mix, objective strength, and historical team comfort.
+   - Displays a **Heuristic Priority Score** (`0–100` balance gauge with explicit sample denominators `n`) plus per-candidate **Heuristic Priority Deltas (`+Delta pts`, `BAN +Delta pts`, with champion `n`)** factoring in ally synergy, counter pressure, AD/AP damage mix, objective strength, and team history — clearly labeled as a heuristic score, not a calibrated pro win probability.
    - Surfaces an **Opponent Pool Depletion %** meter and active **Open Pocket-Pick Threats** with exact sample sizes (`n`).
 
 2. **Opponent Scouting, Self-Scouting & "How to Win" Counter-Strategies**
@@ -38,8 +40,8 @@ DraftLedger replaces multi-tab scouting spreadsheets with a single static-deploy
 ## Data Licensing & Synthetic Calibration Boundary
 
 - **Zero Official GRID Data Redistributed**: Per the `stl-hackathon-2026-grid-starter` license, this repository contains **zero** `.zst`, `.jsonl`, `meta/*.csv`, or derived official GRID files. All such paths are blocked in `.gitignore`.
-- **Bundled Synthetic Calibration Pack**: For zero-setup judging and live web deployment, `src/data/syntheticDataset.js` ships with a clearly labeled **22-game synthetic calibration bundle** (6 Bo3/Bo5 series modeling distinct LCS playstyles) plus a 1-click synthetic GRID-envelope JSONL schema test.
-- **Loading Official GRID Feeds Locally**:
+- **Bundled Synthetic Sample Pack**: For zero-setup judging and live web deployment, `src/data/syntheticDataset.js` ships with a clearly labeled **22-game synthetic sample pack** (`SYNTHETIC SAMPLE PACK · 22 GAMES`) plus a 1-click synthetic GRID-envelope smoke test (`SYNTHETIC SAMPLE PACK · 23 GAMES (22 base + 1 smoke)`). Synthetic samples are **never** labeled as an official GRID feed.
+- **Loading Official GRID Feeds Locally**: Only importing a user-supplied local GRID `.jsonl` / `.json` file flips the provenance banner across the header, charts, recommendations, and Markdown export to **`OFFICIAL GRID FEED (LOCAL ONLY) · N GAMES`**.
   1. Clone `cloud9esports/stl-hackathon-2026-grid-starter` **next to** this repo (not inside it):
      ```bash
      git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git ../stl-hackathon-2026-grid-starter
@@ -69,11 +71,15 @@ Static deployment: copy the repository root (`index.html`, `styles.css`, `src/`)
 
 ---
 
-## JetBrains Tooling & Project Metadata
+## JetBrains IDE Verification Status
 
-This repository includes ready-to-use JetBrains IDE configuration files in `.idea/` (`draftledger.iml`, `modules.xml`, `misc.xml`, `vcs.xml`, and `runConfigurations/` for **Start DraftLedger Server**, **Run Unit Tests**, and **Ingest Local GRID Feed**) plus coding-agent guardrails in `.junie/guidelines.md`.
-
-> **Pre-Submission Verification Note**: Open the repository in **JetBrains WebStorm** (or IntelliJ IDEA) with **Junie / JetBrains Air** active, execute the included `Run Unit Tests` and `Start DraftLedger Server` run configurations, and log your real IDE/agent verification pass in [`AI_WORKFLOW_CASE_STUDY.md`](./AI_WORKFLOW_CASE_STUDY.md) before final Devpost submission.
+| Component | Status | Evidence / Notes |
+| --- | --- | --- |
+| JetBrains Project Metadata (`.idea/`) | **Committed** | `.idea/draftledger.iml`, `modules.xml`, `misc.xml`, `vcs.xml` |
+| JetBrains Run Configurations | **Committed** | `Start_DraftLedger_Server.xml`, `Run_Unit_Tests.xml`, `Ingest_Local_GRID_Feed.xml` |
+| Junie / JetBrains Air Guardrails | **Committed** | `.junie/guidelines.md` (GRID non-redistribution, rollback invariants, `npm test` gate) |
+| Deterministic Unit Tests (`npm test`) | **Passing** | Zero-dependency `node --test` suite passing across GRID parser, Fearless FSM, macro engine, and data provenance formatting |
+| Live IDE Screenshot & Junie Commit | **Pending** | Pending local WebStorm + Junie verification pass prior to Devpost deadline (2027-01-13) |
 
 ---
 
@@ -115,4 +121,4 @@ This repository includes ready-to-use JetBrains IDE configuration files in `.ide
 ## Legal & IP Compliance
 
 - **Open Source**: Codebase released under the [MIT License](./LICENSE).
-- **Riot Games Policy**: DraftLedger contains zero Riot champion art, map textures, icons, or trademarks. All visuals are original geometric Canvas/SVG diagrams and numerical telemetry. This project is not endorsed by Riot Games.
+- **Riot Games / Affiliation Notice**: DraftLedger is an independent hackathon prototype for Cloud9 × JetBrains — not affiliated with or endorsed by Riot Games, Cloud9, or GRID. Pre-match preparation only; no live in-game assistance. Contains zero Riot champion art, map textures, icons, or trademarks.

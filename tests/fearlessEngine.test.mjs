@@ -57,6 +57,9 @@ test('evaluateDraftState and recommendNextActions produce valid bounded win prob
   const evalRes = evaluateDraftState(series, SYNTHETIC_GAMES, 2);
   assert.ok(evalRes.blueWinProb > 0 && evalRes.blueWinProb < 100);
   assert.equal(Number((evalRes.blueWinProb + evalRes.redWinProb).toFixed(1)), 100);
+  assert.equal(evalRes.blueHeuristicScore, evalRes.blueWinProb);
+  assert.equal(evalRes.totalSampleSize, SYNTHETIC_GAMES.length);
+  assert.ok(evalRes.blueSampleSize > 0 && evalRes.redSampleSize > 0);
   assert.equal(evalRes.fearlessLockedCount, 20);
 
   const recs = recommendNextActions(series, SYNTHETIC_GAMES, 2, 5);
@@ -66,5 +69,7 @@ test('evaluateDraftState and recommendNextActions produce valid bounded win prob
   for (const r of recs) {
     assert.equal(locked.has(r.championId), false);
     assert.equal(typeof r.winDelta, 'number');
+    assert.equal(typeof r.champSampleSize, 'number');
+    assert.ok(r.teamSampleSize > 0);
   }
 });

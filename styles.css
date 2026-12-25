@@ -57,6 +57,20 @@ html, body {
 .brand-sub { color: var(--c9-blue-bright); font-weight: 700; }
 .brand-meta { color: var(--ink-3); font-size: 11px; margin-top: 1px; }
 
+.disclaimer-banner {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 22px;
+  font-size: 11px;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.disclaimer-banner strong { color: var(--silver); font-weight: 600; }
+
 .topbar-controls {
   display: flex;
   align-items: center;

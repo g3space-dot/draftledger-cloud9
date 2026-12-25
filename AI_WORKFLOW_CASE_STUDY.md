@@ -49,18 +49,18 @@ Our workflow treated AI output as a draft hypothesis, not finished truth. Inspec
 
 ### Step 4: Honest Boundary Management
 AI tools are notoriously eager to blur synthetic mock data with live telemetry or exaggerate tooling claims. We explicitly enforced two transparency walls:
-1. **Data provenance badge**: The header permanently displays `SYNTHETIC CALIBRATION DATA · 22 GAMES (GRID IMPORTER READY)` until a user loads an actual local GRID feed, at which point it switches to `GRID FEED LOADED` with parser diagnostics (envelopes, sessions, rollbacks skipped).
-2. **License safety by construction**: `.gitignore` mirrors Cloud9's official exclusion list verbatim, and the CLI writes exclusively to ignored `derived/` paths.
+1. **Strict Data Provenance Labeling**: The header, charts, recommendations, and Markdown exports permanently display **`SYNTHETIC SAMPLE PACK · 22 GAMES (GRID IMPORTER READY)`** by default and **`SYNTHETIC SAMPLE PACK · 23 GAMES (22 base + 1 smoke)`** when testing the built-in smoke JSONL parser. Only importing an actual user-supplied local GRID `.jsonl` file flips the provenance banner to **`OFFICIAL GRID FEED (LOCAL ONLY) · N GAMES`** with parser diagnostics (envelopes, sessions, rollbacks skipped).
+2. **Heuristic Score Transparency & Sample Denominators**: Draft ratings are explicitly labeled **`Heuristic Priority Score (Synthetic Example · n=...)`** with visible sample denominators (`n`) on every team and champion metric so small synthetic examples cannot be mistaken for calibrated pro win probabilities.
+3. **License Safety by Construction**: `.gitignore` mirrors Cloud9's official exclusion list verbatim, and the CLI writes exclusively to ignored `derived/` paths.
 
 ---
 
-## 3. Final Pre-Submission Operator Log (JetBrains IDE / Junie / Air Verification)
+## 3. JetBrains IDE Verification Status
 
-> **Note to Representative / Submitter (Complete before publishing this file to Devpost):**
-> Before clicking Submit on Devpost, open this repository in **JetBrains WebStorm (or IntelliJ IDEA)** with **Junie / JetBrains Air**, run the `Run Unit Tests` and `Start DraftLedger Server` configurations, execute at least one real Junie/Air refactoring or test-extension task on a live branch, and replace the placeholder bullets below with your actual recorded session timestamps and IDE screenshots:
->
-> - **JetBrains IDE Used**: `[e.g., WebStorm 2026.x / IntelliJ IDEA 2026.x]`
-> - **JetBrains Agent Used**: `[e.g., AI Coding Agent Junie / JetBrains Air]`
-> - **Verified Live Run Configs**: `[Confirm Run_Unit_Tests.xml (9/9 pass) & Start_DraftLedger_Server.xml executed inside IDE]`
-> - **Actual Junie / Air Task Completed**: `[e.g., Added official GRID series smoke check / refined Bo3 Fearless preset via Junie in WebStorm]`
-> - **Screenshot / Commit Evidence**: `[Link to IDE screenshot or git commit SHA]`
+| Verification Item | Status | Repository Artifact / Current State |
+| --- | --- | --- |
+| JetBrains IDE Project Config | **Committed** | `.idea/draftledger.iml`, `.idea/modules.xml`, `.idea/misc.xml`, `.idea/vcs.xml` |
+| JetBrains Run Configurations | **Committed** | `.idea/runConfigurations/Run_Unit_Tests.xml`, `Start_DraftLedger_Server.xml`, `Ingest_Local_GRID_Feed.xml` |
+| Junie / Air Agent Guardrails | **Committed** | `.junie/guidelines.md` enforcing GRID non-redistribution, rollback invariants, and `npm test` checks |
+| Automated Test Suite (`npm test`) | **Passing** | Deterministic `node --test` suite covering GRID envelope parsing, Fearless locks, macro scouting, and provenance labeling |
+| Live WebStorm + Junie Screenshot & Commit | **Pending** | Pending local WebStorm + Junie verification pass prior to Devpost deadline (2027-01-13) |
